@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Farm Seller Tycoon</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #eef7ea; color: #1f2d1f; padding: 14px; }
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: #1b4332; color: #fff; padding: 12px 16px; border-radius: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .cash { font-size: 1.5rem; font-weight: 800; color: #95d5b2; }
+  .speeds button {
+    border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
+    background: #2d6a4f; color: #fff; margin-left: 4px;
+  }
+  .speeds button.active { background: #ffb703; color: #1f2d1f; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; margin-top: 14px; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+  h2 { margin: 0 0 10px; font-size: 1.15rem; color: #1b4332; }
+  button.btn {
+    background: #2d6a4f; color: #fff; border: none; padding: 8px 12px; border-radius: 8px;
+    font-weight: 700; cursor: pointer; margin: 3px 2px;
+  }
+  button.btn:disabled { background: #b7c4bc; cursor: not-allowed; }
+  button.danger { background: #d62828; }
+  button.gold { background: #f77f00; }
+  .banner { background: #fff3cd; border: 2px solid #ffb703; padding: 10px; border-radius: 10px; font-weight: 700; margin-bottom: 10px; }
+  .item-row { border: 1px solid #d8e6d8; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: #f9fcf8; }
+  .bar-bg { width: 100%; height: 12px; background: #d8e6d8; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; background: #40916c; width: 0%; transition: width 0.1s linear; }
+  .modal { background: #f0f7ff; border: 2px solid #3a86ff; border-radius: 10px; padding: 10px; margin-top: 8px; }
+  input[type="number"] { padding: 6px 10px; border-radius: 8px; border: 1px solid #999; width: 90px; font-size: 1rem; }
+  .crop-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .plot { display: inline-block; width: 48%; border: 1px solid #cde0cd; border-radius: 10px; padding: 8px; margin: 1%; background: #f6fbf4; vertical-align: top; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="cash">Cash: $<span id="cash">200</span></div>
+    <small id="stats">Cows: 0 | Pigs: 0 | Chickens: 0 | Fed Buff: 0s</small>
+  </div>
+  <div class="speeds">
+    <span>Speed:</span>
+    <button id="spd1" class="active" onclick="setSpeed(1)">1x</button>
+    <button id="spd2" onclick="setSpeed(2)">2x</button>
+    <button id="spd5" onclick="setSpeed(5)">5x</button>
+    <button id="spd10" onclick="setSpeed(10)">10x</button>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Barn & Animals (Unlimited)</h2>
+    <div id="firstCowBanner" class="banner">First Rule: Buy 1 whole Cow ($200) to unlock Chickens & Pigs!</div>
+    <div>
+      <button class="btn" id="buyCowBtn" onclick="buyAnimal('cow')">Buy Cow ($200)</button>
+      <button class="btn" id="buyChickenBtn" onclick="buyAnimal('chicken')" disabled>Buy Chicken ($30)</button>
+      <button class="btn" id="buyPigBtn" onclick="buyAnimal('pig')" disabled>Buy Pig ($90)</button>
+    </div>
+    <p style="font-size:0.85rem;color:#555;">Canceling an animal removes it with $0 refund.</p>
+    <div id="animalList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Helpers & $20 Math Quiz</h2>
+    <p style="font-size:0.85rem;">Helper upgrades stay permanent even if you cancel the helper!</p>
+    <div>
+      <button class="btn" onclick="openMath('dog')">+ Helper Dog (-10% Time)</button>
+      <button class="btn danger" onclick="cancelHelper('dog')">Cancel Dog (<span id="dogCount">0</span>)</button>
+    </div>
+    <div>
+      <button class="btn" onclick="openMath('wolf')">+ Helper Wolf (+$10 Payout)</button>
+      <button class="btn danger" onclick="cancelHelper('wolf')">Cancel Wolf (<span id="wolfCount">0</span>)</button>
+    </div>
+    <div style="margin-top:8px;">
+      <button class="btn gold" onclick="openMath('quiz')">Earn $20 Math Quiz</button>
+    </div>
+    <div style="font-size:0.85rem;margin-top:6px;">
+      Permanent Bonuses: <strong>-<span id="timeBonus">0</span>% Time</strong> | <strong>+$<span id="payBonus">0</span> Harvest</strong>
+    </div>
+    <div id="mathBox" class="modal" style="display:none;">
+      <div id="mathPrompt" style="font-weight:700;margin-bottom:6px;"></div>
+      <input type="number" id="mathAnswer" placeholder="x = ?" />
+      <button class="btn" onclick="submitMath()">Submit</button>
+      <button class="btn danger" onclick="closeMath()">Close</button>
+      <div id="mathMsg" style="margin-top:5px;font-weight:700;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Fruits & Veggies Garden</h2>
+    <div>
+      <button class="btn" onclick="waterPlants()">Water Plants ($10)</button>
+      <button class="btn" id="hireFarmerBtn" onclick="hireFarmer()">Hire Farmer ($20) [<span id="farmerCount">0</span>/10]</button>
+      <button class="btn danger" onclick="deleteFarmer()">Delete Farmer</button>
+    </div>
+    <div style="margin:6px 0;">
+      <button class="btn gold" id="storeHelperBtn" onclick="buyStoreHelper()">Buy Store Helper ($1 One-Time)</button>
+      <span id="storeStatus" style="font-size:0.85rem;font-weight:700;"></span>
+    </div>
+    <div style="margin:6px 0;">
+      <button class="btn" id="unlockWatermelonBtn" onclick="unlockWatermelon()">Unlock Watermelon ($10)</button>
+      <button class="btn" id="plantWatermelonBtn" onclick="plantCrop('Watermelon')" style="display:none;">Plant Watermelon ($1)</button>
+    </div>
+    <div class="crop-grid" id="seedButtons"></div>
+    <div id="gardenPlots"></div>
+  </div>
+</div>
+
+<script>
+let cash = 200;
+let speed = 1;
+let unlockedBarn = false;
+let animals = [];
+let nextId = 1;
+
+let dogs = 0, wolves = 0;
+let permTimeReduction = 0;
+let permPayBonus = 0;
+
+let farmers = 0;
+let hasStoreHelper = false;
+let watermelonUnlocked = false;
+let plots = [];
+let fedTimer = 0;
+
+let activeMath = null;
+
+const SEED_LIST = [
+  "Apples", "Strawberries", "Bananas", "Grapes", "Oranges",
+  "Blueberries", "Pineapples", "Mangoes", "Cherries",
+  "Tomatoes", "Corn", "Carrots", "Lettuce"
+];
+
+const ANIMAL_TYPES = {
+  cow: { name: "Cow", cost: 200, baseTime: 60, basePay: 27, product: "Milk" },
+  chicken: { name: "Chicken", cost: 30, baseTime: 30, basePay: 2, product: "Egg" },
+  pig: { name: "Pig", cost: 90, baseTime: 50, basePay: 20, product: "Goods" }
+};
+
+function initSeeds() {
+  const container = document.getElementById("seedButtons");
+  SEED_LIST.forEach(crop => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = "Plant " + crop + " ($1)";
+    b.onclick = () => plantCrop(crop);
+    container.appendChild(b);
+  });
+}
+
+function setSpeed(s) {
+  speed = s;
+  [1, 2, 5, 10].forEach(n => {
+    document.getElementById("spd" + n).classList.toggle("active", n === s);
+  });
+}
+
+function buyAnimal(type) {
+  const info = ANIMAL_TYPES[type];
+  if (cash < info.cost) return;
+  if (type !== "cow" && !unlockedBarn) return;
+  cash -= info.cost;
+  if (type === "cow" && !unlockedBarn) {
+    unlockedBarn = true;
+    document.getElementById("firstCowBanner").style.display = "none";
+  }
+  animals.push({ id: nextId++, type, progress: 0 });
+  render();
+}
+
+function cancelAnimal(id) {
+  animals = animals.filter(a => a.id !== id);
+  render();
+}
+
+function openMath(mode) {
+  const x = Math.floor(Math.random() * 9) + 2;
+  const a = mode === "dog" ? 3 : (Math.floor(Math.random() * 5) + 2);
+  const b = Math.floor(Math.random() * 9) + 1;
+  const isPlus = Math.random() < 0.5;
+  const c = isPlus ? (a * x + b) : (a * x - b);
+  activeMath = { mode, x };
+  document.getElementById("mathPrompt").textContent = "Solve for x: " + a + "x " + (isPlus ? "+" : "-") + " " + b + " = " + c;
+  document.getElementById("mathAnswer").value = "";
+  document.getElementById("mathMsg").textContent = "";
+  document.getElementById("mathBox").style.display = "block";
+}
+
+function closeMath() {
+  document.getElementById("mathBox").style.display = "none";
+  activeMath = null;
+}
+
+function submitMath() {
+  if (!activeMath) return;
+  const val = Number(document.getElementById("mathAnswer").value);
+  if (val === activeMath.x) {
+    if (activeMath.mode === "dog") {
+      dogs++;
+      permTimeReduction = Math.min(80, permTimeReduction + 10);
+    } else if (activeMath.mode === "wolf") {
+      wolves++;
+      permPayBonus += 10;
+    } else if (activeMath.mode === "quiz") {
+      cash += 20;
+    }
+    closeMath();
+    render();
+  } else {
+    document.getElementById("mathMsg").textContent = "Try again! Check your whole-number answer.";
+  }
+}
+
+function cancelHelper(kind) {
+  if (kind === "dog" && dogs > 0) dogs--;
+  if (kind === "wolf" && wolves > 0) wolves--;
+  render();
+}
+
+function unlockWatermelon() {
+  if (watermelonUnlocked || cash < 10) return;
+  cash -= 10;
+  watermelonUnlocked = true;
+  document.getElementById("unlockWatermelonBtn").style.display = "none";
+  document.getElementById("plantWatermelonBtn").style.display = "inline-block";
+  render();
+}
+
+function plantCrop(name) {
+  if (cash < 1) return;
+  cash -= 1;
+  plots.push({ id: nextId++, name, stage: 1 });
+  render();
+}
+
+function waterPlants() {
+  if (plots.length === 0 || cash < 10) return;
+  cash -= 10;
+  advancePlots();
+  render();
+}
+
+function advancePlots() {
+  plots.forEach(p => {
+    if (p.stage < 4) p.stage++;
+  });
+  if (hasStoreHelper) collectRipeCrops();
+}
+
+function collectRipeCrops() {
+  const ripeCount = plots.filter(p => p.stage >= 4).length;
+  if (ripeCount > 0) {
+    plots = plots.filter(p => p.stage < 4);
+    fedTimer += ripeCount * 15;
+  }
+}
+
+function feedOneCrop(id) {
+  plots = plots.filter(p => p.id !== id);
+  fedTimer += 15;
+  render();
+}
+
+function hireFarmer() {
+  if (farmers >= 10 || cash < 20) return;
+  cash -= 20;
+  farmers++;
+  render();
+}
+
+function deleteFarmer() {
+  if (farmers > 0) farmers--;
+  render();
+}
+
+function buyStoreHelper() {
+  if (hasStoreHelper || cash < 1) return;
+  cash -= 1;
+  hasStoreHelper = true;
+  document.getElementById("storeHelperBtn").style.display = "none";
+  document.getElementById("storeStatus").textContent = "Store Helper Active (Feeding Animals!)";
+  collectRipeCrops();
+  render();
+}
+
+let farmerTick = 0;
+setInterval(() => {
+  const dt = 0.2 * speed;
+  if (fedTimer > 0) fedTimer = Math.max(0, fedTimer - dt);
+
+  animals.forEach(a => {
+    const info = ANIMAL_TYPES[a.type];
+    const timeMult = Math.max(0.2, (100 - permTimeReduction) / 100) * (fedTimer > 0 ? 0.85 : 1);
+    const needed = info.baseTime * timeMult;
+    a.progress += dt;
+    if (a.progress >= needed) {
+      const cycles = Math.floor(a.progress / needed);
+      a.progress %= needed;
+      cash += cycles * (info.basePay + permPayBonus);
+    }
+  });
+
+  if (farmers > 0 && plots.length > 0) {
+    farmerTick += dt * farmers;
+    if (farmerTick >= 8) {
+      farmerTick = 0;
+      advancePlots();
+    }
+  }
+  render();
+}, 200);
+
+function render() {
+  document.getElementById("cash").textContent = Math.floor(cash);
+  const cows = animals.filter(a => a.type === "cow").length;
+  const pigs = animals.filter(a => a.type === "pig").length;
+  const chickens = animals.filter(a => a.type === "chicken").length;
+  document.getElementById("stats").textContent = "Cows: " + cows + " | Pigs: " + pigs + " | Chickens: " + chickens + " | Fed Boost: " + Math.ceil(fedTimer) + "s";
+
+  document.getElementById("buyCowBtn").disabled = cash < 200;
+  document.getElementById("buyChickenBtn").disabled = !unlockedBarn || cash < 30;
+  document.getElementById("buyPigBtn").disabled = !unlockedBarn || cash < 90;
+
+  document.getElementById("dogCount").textContent = dogs;
+  document.getElementById("wolfCount").textContent = wolves;
+  document.getElementById("timeBonus").textContent = permTimeReduction;
+  document.getElementById("payBonus").textContent = permPayBonus;
+  document.getElementById("farmerCount").textContent = farmers;
+  document.getElementById("hireFarmerBtn").disabled = farmers >= 10 || cash < 20;
+
+  const aList = document.getElementById("animalList");
+  aList.innerHTML = animals.map(a => {
+    const info = ANIMAL_TYPES[a.type];
+    const timeMult = Math.max(0.2, (100 - permTimeReduction) / 100) * (fedTimer > 0 ? 0.85 : 1);
+    const needed = info.baseTime * timeMult;
+    const pct = Math.min(100, Math.round((a.progress / needed) * 100));
+    const payout = info.basePay + permPayBonus;
+    return '<div class="item-row">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<strong>' + info.name + ' #' + a.id + ' ($' + payout + ' ' + info.product + ' / ' + needed.toFixed(1) + 's)</strong>' +
+        '<button class="btn danger" onclick="cancelAnimal(' + a.id + ')">Cancel ($0)</button>' +
+      '</div>' +
+      '<div class="bar-bg"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+    '</div>';
+  }).join("");
+
+  const gPlots = document.getElementById("gardenPlots");
+  gPlots.innerHTML = plots.map(p => {
+    const status = p.stage >= 4 ? "Stage 4/4 (Ripe!)" : "Stage " + p.stage + "/4";
+    const btn = (p.stage >= 4 && !hasStoreHelper) ? '<br/><button class="btn gold" onclick="feedOneCrop(' + p.id + ')">Feed Animals</button>' : "";
+    return '<div class="plot"><strong>' + p.name + '</strong><br/><span>' + status + '</span>' + btn + '</div>';
+  }).join("");
+}
+
+initSeeds();
+render();
+</script>
+</body>
+</html>
